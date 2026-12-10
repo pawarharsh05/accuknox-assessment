@@ -11,3 +11,6 @@ response
 venv/
 __pycache__/
 *.py[cod]
+
+# GitHub Actions runner files
+/actions-runner/

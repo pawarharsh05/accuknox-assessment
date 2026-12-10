@@ -1,0 +1,7 @@
+*.key
+*.crt
+system_health.log
+response
+# macOS files
+.DS_Store
+**/.DS_Store

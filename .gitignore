@@ -5,3 +5,9 @@ response
 # macOS files
 .DS_Store
 **/.DS_Store
+
+# Python virtual environment and cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]

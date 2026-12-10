@@ -66,7 +66,9 @@ In another terminal, test HTTPS:
 curl -k --resolve wisecow.local:8443:127.0.0.1 https://wisecow.local:8443
 ```
 
-The certificate is self-signed, so `-k` skips certificate trust validation for this local test.
+The certificate is self-signed, so `-k` skips certificate trust validation for this local test. Browsers may show a security warning because the certificate is not issued by a trusted Certificate Authority. This is expected for local testing. For production, use a trusted certificate, such as one issued by Let's Encrypt, with certificate management automated through cert-manager.
+
+TLS encryption covers the connection from the client to Traefik. Traffic from Traefik to the Wisecow pod uses plain HTTP inside the Kubernetes cluster. Therefore, this setup does not provide end-to-end TLS encryption.
 
 ## CI/CD
 

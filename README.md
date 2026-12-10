@@ -9,23 +9,103 @@ Wisecow app containerised with Docker, deployed on Kubernetes, built and deploye
 - `tls/generate-cert.sh` - self-signed certificate stored as a Kubernetes secret
 - `scripts/` - Problem 2: `system_health.py` and `app_health_checker.py`
 
-## Run locally (kind)
+## Run locally (Kind + Traefik)
+
+This project uses a local Kind cluster with Traefik as the Kubernetes Ingress controller. It does not use k3s or ingress-nginx.
+
+Prerequisites: Docker Desktop, Kind, kubectl and Helm.
+
+Create the Kind cluster:
+
 ```bash
 kind create cluster
-kubectl apply -f https://kind.sigs.k8s.io/examples/ingress/deploy-ingress-nginx.yaml
-./tls/generate-cert.sh
+```
+
+Install Traefik:
+
+```bash
+helm repo add traefik https://traefik.github.io/charts
+helm repo update
+
+helm upgrade --install traefik traefik/traefik \
+  --namespace traefik \
+  --create-namespace \
+  --set ingressClass.enabled=true \
+  --set ingressClass.name=traefik \
+  --set providers.kubernetesIngress.enabled=true \
+  --set service.spec.type=ClusterIP \
+  --set ports.web.http.redirections.entryPoint.to=websecure \
+  --set ports.web.http.redirections.entryPoint.scheme=https \
+  --wait
+```
+
+Generate a self-signed TLS certificate and create the `wisecow-tls` Kubernetes Secret:
+
+```bash
+bash tls/generate-cert.sh
+```
+
+Deploy the application:
+
+```bash
 kubectl apply -f k8s/
-kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8443:443
+kubectl get pods,svc,ingress
+```
+
+TLS terminates at Traefik. The Wisecow container itself serves plain HTTP on port 4499.
+
+Forward Traefik's HTTPS port:
+
+```bash
+kubectl port-forward -n traefik svc/traefik 8443:443
+```
+
+In another terminal, test HTTPS:
+
+```bash
 curl -k --resolve wisecow.local:8443:127.0.0.1 https://wisecow.local:8443
 ```
 
+The certificate is self-signed, so `-k` skips certificate trust validation for this local test.
+
 ## CI/CD
-Pushing to `main` builds and pushes `ghcr.io/<owner>/wisecow` and then updates the deployment.
-Needs a `KUBE_CONFIG` repo secret (base64 kubeconfig).
+
+Pushing to `main` triggers the GitHub Actions workflow.
+
+1. The `build-and-push` job runs on GitHub-hosted `ubuntu-latest`, builds multi-platform Docker images for `linux/amd64` and `linux/arm64`, and pushes them to GHCR:
+   - `ghcr.io/pawarharsh05/accuknox-assessment:latest`
+   - `ghcr.io/pawarharsh05/accuknox-assessment:<commit-sha>`
+
+2. The `deploy` job runs on a self-hosted `macOS ARM64` GitHub Actions runner. It uses the runner machine's existing kubeconfig (Kind context), applies the Kubernetes manifests, updates the Deployment to the commit-SHA image, and waits for rollout completion.
+
+No `KUBE_CONFIG` repository secret is used. The self-hosted runner must be online, and Docker Desktop, Kind, Traefik and the `wisecow-tls` Secret must already be available before deployment.
+
+The GHCR package must be Public for reviewers to pull the image without authentication.
 
 ## Scripts
+
+Create a Python virtual environment and install dependencies:
+
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r scripts/requirements.txt
+```
+
+Run the system health monitor:
+
+```bash
 python3 scripts/system_health.py --once
-python3 scripts/app_health_checker.py http://localhost:4499 --once
+```
+
+For the application health checker, start the Service port-forward in another terminal:
+
+```bash
+kubectl port-forward svc/wisecow 4499:80
+```
+
+Then run:
+
+```bash
+python3 scripts/app_health_checker.py http://127.0.0.1:4499 --once
 ```

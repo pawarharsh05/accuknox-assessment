@@ -106,8 +106,22 @@ For the application health checker, start the Service port-forward in another te
 kubectl port-forward svc/wisecow 4499:80
 ```
 
-Then run:
+Then run a one-time check:
 
 ```bash
 python3 scripts/app_health_checker.py http://127.0.0.1:4499 --once
+```
+
+For continuous monitoring, configure a positive timeout and polling interval (both are measured in seconds):
+
+```bash
+python3 scripts/app_health_checker.py http://127.0.0.1:4499 --timeout 5 --interval 15
+```
+
+The checker exits with status `0` when a one-time check succeeds and `1` when the endpoint is unavailable. Invalid zero, negative, or non-integer timeout and interval values are rejected before monitoring starts.
+
+Run the argument-validation unit tests from the repository root:
+
+```bash
+python3 -m unittest discover -s tests -v
 ```

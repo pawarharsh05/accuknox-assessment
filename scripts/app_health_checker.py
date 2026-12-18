@@ -8,6 +8,18 @@ import urllib.request
 from datetime import datetime
 
 
+def positive_int(value):
+    """Parse a strictly positive integer for timeout and polling options."""
+    try:
+        parsed = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("must be a positive integer") from error
+
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return parsed
+
+
 def check(url, timeout):
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
@@ -21,8 +33,8 @@ def check(url, timeout):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("url")
-    parser.add_argument("--timeout", type=int, default=5)
-    parser.add_argument("--interval", type=int, default=10)
+    parser.add_argument("--timeout", type=positive_int, default=5, help="HTTP timeout in seconds (positive integer)")
+    parser.add_argument("--interval", type=positive_int, default=10, help="Polling interval in seconds (positive integer)")
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
 
